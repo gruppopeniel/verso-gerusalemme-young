@@ -67,6 +67,15 @@ Una volta a partita: **Apri la Bibbia** (60 secondi di ricerca) e **Barnaba** (s
 
 I caratteri sono **grandi** se lo schermo è in orizzontale: ogni schermata usa la misura più grande che ci sta senza scorrere, per leggere bene anche su un telo. Si torna alla misura normale in **Impostazioni → Caratteri**.
 
+## Gioco solitario
+
+Da **Gioco solitario**, nella schermata iniziale, si viaggia da soli: il gioco corregge le risposte, quindi non servono animatore, fogli né cartelli.
+
+- In «Chi sono?» e «Indovina il verso» le quattro risposte compaiono solo quando si pensa di sapere; da lì niente altri indizi né cambi. La «Risposta diretta» è una serie di tre domande.
+- I primi due sigilli si conquistano a qualsiasi livello, i due successivi almeno a Intermedio, gli ultimi a Esperto.
+- Barnaba toglie due risposte sbagliate, una volta a partita. Le sorprese, che sono sfide tra squadre, non ci sono; imprevisti e missione sì.
+- La prova finale è una serie di tre domande, tutte da indovinare. Il record di punti, uno per durata, resta nel browser.
+
 Impostazioni, nomi, partita in corso e prove già uscite restano salvati solo nel browser usato.
 
 ## Lingue

@@ -98,7 +98,7 @@
   }
 
   function create({ teams, mode = 'media', surprises = 0, missions = false, lots = false, seen = [], rng = Math.random }) {
-    if (teams.length < 2 || teams.length > 6) throw new Error('Servono da 2 a 6 squadre');
+    if (teams.length < 1 || teams.length > 6) throw new Error('Servono da 1 a 6 squadre');
     const s = { version: 4, phase: lots ? 'lots' : 'map', drawn: false, ...MODES[mode], round: 1, turn: 0, seen: seen.slice(), used: [], cities: {}, surprises, quiet: 0, deck: [], event: null, told: [], omen: null, omens: [], log: [], awards: null,
       teams: teams.map(t => ({ name: t.name, emblem: t.emblem, score: 0, seals: [], city: HUB, bible: true, barnaba: true, swaps: SWAPS, finished: false })) };
     if (missions) shuffle(MISSIONS.map((_, i) => i), rng).slice(0, teams.length).forEach((m, i) => { s.teams[i].mission = m; });
@@ -125,11 +125,14 @@
   }
 
   const team = s => s.teams[s.turn];
+  // Gioco solitario: una sola «squadra», il gioco corregge da solo. Senza avversari è il viaggio a farsi più duro:
+  // due sigilli a qualsiasi livello, due almeno a Intermedio, gli ultimi a Esperto
+  const solo = s => s.teams.length === 1;
   const ready = s => team(s).seals.length >= s.goal;
   const omen = (s, type) => !!s.omen && !s.omen.fresh && s.omen.type === type;
   const shut = (s, city) => omen(s, 'tempesta') && SEA.includes(city);
   const ways = (s, from) => routes(from, omen(s, 'briganti') ? AMBUSH : null);
-  const sealLevel = (s, c) => omen(s, 'mura') ? 0 : Math.min(2, s.cities[c].won);
+  const sealLevel = (s, c) => omen(s, 'mura') ? 0 : Math.min(2, solo(s) ? Math.floor(team(s).seals.length / 2) : s.cities[c].won);
   const waiting = s => !!s.event || !!(s.omen && s.omen.fresh);
   function destinations(s) {
     const r = ways(s, team(s).city), reach = omen(s, 'acque') ? 9 : 2;
@@ -151,8 +154,19 @@
     const q = fresh.length ? fresh[Math.floor(rng() * fresh.length)] : list.slice().sort((a, b) => s.seen.indexOf(a.id) - s.seen.indexOf(b.id))[0];
     s.seen = s.seen.filter(id => id !== q.id).concat(q.id); s.used.push(q.id);
     let order; do order = shuffle([0, 1, 2, 3], rng); while (q.type === 'ordine' && order.every((v, i) => v === i));
-    Object.assign(s, { phase: 'trial', step: 'think', item: { id: q.id, order }, clues: 1, pick: null, seq: [], others: s.teams.map(() => null), ok: null, why: false, quiz: null });
+    Object.assign(s, { phase: 'trial', step: 'think', item: { id: q.id, order }, clues: 1, pick: null, seq: [], others: s.teams.map(() => null), ok: null, why: false, quiz: null, shown: false, cut: [] });
+    if (solo(s) && q.type === 'diretta') s.quiz = 0; // da soli le risposte dirette sono sempre la serie di tre domande
   }
+  // Da soli, in «Chi sono?» e «Indovina il verso» prima si pensa e poi si guardano le quattro risposte: da lì niente altri indizi né cambi
+  const canShow = s => solo(s) && s.phase === 'trial' && s.step === 'think' && !s.shown && ['chi', 'verso'].includes(byId[s.item.id].type);
+  function showOptions(s) { if (!canShow(s)) return false; s.shown = true; return true; }
+  // Da soli Barnaba toglie due risposte sbagliate
+  const canHint = s => solo(s) && s.phase === 'trial' && s.step === 'think' && !s.final && !!team(s).barnaba && byId[s.item.id].type !== 'ordine' && !canShow(s);
+  function useHint(s, rng = Math.random) {
+    if (!canHint(s)) return false;
+    team(s).barnaba = false; s.cut = shuffle(LETTERS.filter(l => l !== trial(s).right), rng).slice(0, 2); if (s.cut.includes(s.pick)) s.pick = null; return true;
+  }
+  const canSwap = s => s.phase === 'trial' && s.step === 'think' && !s.shown && (!quizzing(s) || (solo(s) && s.quiz === 0)) && !!swapsLeft(s);
   const canLevel = (s, level) => !s.march || level !== 'semplice';
   const givesSeal = (s, i, level) => { const c = s.teams[s.turn].city; return !s.teams[i].seals.includes(CITIES[c]) && LEVEL_IDS.indexOf(level) >= sealLevel(s, c); };
   function chooseLevel(s, level, rng = Math.random) {
@@ -163,7 +177,7 @@
   function startFinal(s, area, rng = Math.random) { s.level = 'intermedio'; s.final = true; s.ally = null; s.opened = false; s.halved = 0; s.finalArea = area; draw(s, 'diretta', area, 'intermedio', rng); }
   const swapsLeft = s => team(s).swaps ?? SWAPS; // le partite salvate prima di questa regola non hanno il conto
   function redraw(s, rng = Math.random) {
-    if (s.phase !== 'trial' || s.step !== 'think' || quizzing(s) || !swapsLeft(s)) return false;
+    if (!canSwap(s)) return false;
     const q = byId[s.item.id]; team(s).swaps = swapsLeft(s) - 1; s.halved = (s.halved || 0) + 1;
     draw(s, q.type, q.area, q.level, rng); return true;
   }
@@ -194,18 +208,19 @@
     if (!canBarnaba(s) || i === s.turn || !s.teams[i]) return false;
     team(s).barnaba = false; s.ally = i; return true;
   }
-  function nextClue(s) { if (s.clues < 5) s.clues++; }
+  function nextClue(s) { if (s.clues < 5 && !s.shown) s.clues++; }
   function choose(s, letter) { // risposta della squadra di turno per intruso e ordine
+    if ((s.cut || []).includes(letter)) return;
     if (trial(s).type === 'ordine') s.seq = s.seq.includes(letter) ? s.seq.slice(0, s.seq.indexOf(letter)) : s.seq.concat(letter);
     else s.pick = s.pick === letter ? null : letter;
   }
-  const complete = s => { const t = trial(s).type; return t === 'ordine' ? s.seq.length === 4 : t === 'intruso' || quizzing(s) ? !!s.pick : true; };
+  const complete = s => { const t = trial(s).type; return t === 'ordine' ? s.seq.length === 4 : t === 'intruso' || quizzing(s) || solo(s) ? !!s.pick : true; };
   const rivals = s => s.teams.map((t, i) => i).filter(i => i !== s.turn && i !== s.ally);
   function answer(s, i, letter) { s.others[i] = s.others[i] === letter ? null : letter; }
   function reveal(s) {
     const t = trial(s); s.step = 'verdict';
     if (t.type === 'ordine') s.ok = t.sequence.every((l, i) => l === s.seq[i]);
-    if (t.type === 'intruso' || quizzing(s)) s.ok = s.pick === t.right;
+    if (t.type !== 'ordine' && (t.type === 'intruso' || quizzing(s) || solo(s))) s.ok = s.pick === t.right;
   }
   function back(s) { s.step = 'think'; s.ok = null; s.why = false; s.others = s.teams.map(() => null); }
   // Punti della prova: quelli pieni e quelli rimasti dopo i cambi, ognuno dei quali dimezza
@@ -228,7 +243,7 @@
       if (!s.final && givesSeal(s, i, s.level)) seals.push(i);
     });
     else if (s.ok === false) {
-      if (quizzing(s)) [s.turn, s.ally].filter(i => i !== null).forEach(i => { gains[i] = quizValue(s, s.quiz); });
+      if (quizzing(s) && !s.final) [s.turn, s.ally].filter(i => i !== null).forEach(i => { gains[i] = quizValue(s, s.quiz); });
       const t = trial(s); rivals(s).forEach(i => { if (t.type === 'ordine' ? s.others[i] === 'ok' : s.others[i] === t.right) gains[i] = OTHERS * LEVELS[s.level].mult; });
     }
     return { gains, seals };
@@ -299,7 +314,7 @@
   // Mai in due turni di fila; il caso non dipende dal numero di squadre, ma solo dai giri
   function surprise(s, rng) {
     s.quiet++;
-    if (!s.surprises || s.quiet < 2) return false;
+    if (solo(s) || !s.surprises || s.quiet < 2) return false; // le sorprese sono sfide tra squadre
     const [perRound, limit] = CHANCE[s.surprises], n = s.teams.length;
     return s.quiet >= Math.ceil(limit * n) || rng() < perRound / n;
   }
@@ -348,5 +363,5 @@
   const ranking = s => s.teams.map((t, i) => i).sort((a, b) => cmp(s.teams[a], s.teams[b]));
   const winners = s => { const r = ranking(s); return r.filter(i => cmp(s.teams[i], s.teams[r[0]]) === 0); };
 
-  return { quizzing, canQuiz, useQuiz, more, nextQuestion, quizValue, setLanguage, cityName, HUB, LETTERS, LEVELS, LEVEL_IDS, TYPES, MODES, CITIES, ROADS, OTHERS, FINAL, WHY, SWAPS, SEARCH, byId, routes, create, castLots, begin, team, ready, destinations, travel, goFinal, canLevel, givesSeal, chooseLevel, startFinal, redraw, swapsLeft, worth, halve, why, trial, canBible, useBible, canBarnaba, useBarnaba, nextClue, choose, complete, rivals, answer, reveal, back, value, outcome, next, ranking, winners, EVENTS, PRIZE, prepareEvent, openEvent, content, coroGoal, alive, pass, knockOut, reopenEvent, eventWinners, closeEvent, OMENS, SEA, AMBUSH, STAR, MANNA, MISSION, MISSIONS, omen, shut, ways, starred, prepareOmen, acceptOmen, needy, embark, memories };
+  return { solo, canShow, showOptions, canHint, useHint, canSwap, quizzing, canQuiz, useQuiz, more, nextQuestion, quizValue, setLanguage, cityName, HUB, LETTERS, LEVELS, LEVEL_IDS, TYPES, MODES, CITIES, ROADS, OTHERS, FINAL, WHY, SWAPS, SEARCH, byId, routes, create, castLots, begin, team, ready, destinations, travel, goFinal, canLevel, givesSeal, chooseLevel, startFinal, redraw, swapsLeft, worth, halve, why, trial, canBible, useBible, canBarnaba, useBarnaba, nextClue, choose, complete, rivals, answer, reveal, back, value, outcome, next, ranking, winners, EVENTS, PRIZE, prepareEvent, openEvent, content, coroGoal, alive, pass, knockOut, reopenEvent, eventWinners, closeEvent, OMENS, SEA, AMBUSH, STAR, MANNA, MISSION, MISSIONS, omen, shut, ways, starred, prepareOmen, acceptOmen, needy, embark, memories };
 });

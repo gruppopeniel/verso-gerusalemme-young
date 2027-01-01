@@ -220,3 +220,30 @@ test('mostra le opzioni: tre domande, punti ridotti fino al primo errore, tutto 
   assert.equal(G.canQuiz(start('chi')), false); const f = start('diretta'); G.startFinal(f, 0); assert.equal(G.canQuiz(f), false);
   const old = start('diretta'); delete old.quiz; assert.equal(G.quizzing(old), false); assert.ok(G.canQuiz(old)); G.reveal(old); old.ok = true; assert.equal(G.outcome(old).gains[0], 400);
 });
+
+const play = (type, level = 'semplice') => { const s = G.create({ teams: teams(1) }); only(s, type); G.travel(s, 'Gerico'); G.chooseLevel(s, level); return s; };
+const tap = (s, good) => { if (G.canShow(s)) G.showOptions(s); const q = G.trial(s); if (q.type === 'ordine') (good ? q.sequence : q.sequence.slice().reverse()).forEach(l => G.choose(s, l)); else G.choose(s, good ? q.right : G.LETTERS.find(l => l !== q.right && !s.cut.includes(l))); assert.ok(G.complete(s)); G.reveal(s); };
+test('da soli: il gioco corregge ogni prova; in chi sono e verso prima si pensa, poi si scelgono le risposte', () => {
+  for (const type of ['chi', 'verso', 'intruso', 'ordine']) for (const good of [true, false]) { const s = play(type); tap(s, good); assert.equal(s.ok, good, type); assert.equal(G.outcome(s).seals.length, good ? 1 : 0); assert.ok(G.next(s)); assert.equal(s.round, 2); }
+  let s = play('chi'); G.nextClue(s); assert.equal(G.value(s), 400); assert.equal(G.complete(s), false); assert.equal(G.canHint(s), false); assert.ok(G.canSwap(s));
+  assert.ok(G.showOptions(s)); assert.equal(G.showOptions(s), false); G.nextClue(s); assert.equal(s.clues, 2); assert.equal(G.redraw(s), false);
+  assert.ok(G.useHint(s)); assert.equal(s.cut.length, 2); assert.ok(!s.cut.includes(G.trial(s).right)); G.choose(s, s.cut[0]); assert.equal(s.pick, null); assert.equal(G.useHint(s), false);
+  s = play('diretta'); assert.equal(s.quiz, 0); assert.ok(G.redraw(s)); assert.equal(s.quiz, 0);
+  for (let i = 0; i < 3; i++) { tap(s, true); if (i < 2) assert.ok(G.nextQuestion(s)); } assert.equal(G.redraw(s), false); assert.deepEqual(G.outcome(s), { gains: [200], seals: [0] });
+  s = start('chi', 2); assert.equal(G.canShow(s), false); assert.equal(G.canHint(s), false); assert.ok(G.complete(s)); G.reveal(s); assert.equal(s.ok, null, 'a squadre decide sempre l\'animatore');
+});
+test('da soli: i sigilli si fanno più difficili e la prova finale chiede tre risposte', () => {
+  const s = G.create({ teams: teams(1) }); [0, 0, 1, 1, 2, 2].forEach((lv, n) => { s.teams[0].seals = [0, 1, 2, 3, 4, 5].slice(0, n); assert.ok(G.destinations(s).every(d => d.sealLevel === lv)); });
+  for (const miss of [0, 1, 2, 3]) { const f = G.create({ teams: teams(1), mode: 'breve' }); f.teams[0].seals = [0, 1, 2]; G.goFinal(f); G.startFinal(f, 1); assert.equal(G.canHint(f), false);
+    for (let i = 0; i < 3; i++) { tap(f, i !== miss); if (i === miss) break; if (i < 2) assert.ok(G.nextQuestion(f)); }
+    assert.ok(G.next(f)); assert.equal(f.teams[0].score, miss === 3 ? G.FINAL : 0); assert.equal(f.phase, miss === 3 ? 'end' : 'map'); }
+});
+test('da soli: la partita finisce sempre, senza sorprese, e si può vincere', () => {
+  for (const mode of Object.keys(G.MODES)) for (const skill of [.6, .8]) { let fin = 0; const N = 150;
+    for (let k = 0; k < N; k++) { let s = G.create({ teams: teams(1), mode, surprises: 1, missions: true }), turns = 0;
+      while (s.phase !== 'end') { assert.equal(s.event, null); assert.ok(++turns <= G.MODES[mode].rounds); if (s.omen && s.omen.fresh) G.acceptOmen(s); s = JSON.parse(JSON.stringify(s));
+        if (G.ready(s)) { G.goFinal(s); G.startFinal(s, turns % 6); } else { const d = G.destinations(s), x = d.find(y => !y.has) || d[0]; G.travel(s, x.city); assert.ok(G.chooseLevel(s, G.LEVEL_IDS[Math.max(x.sealLevel, G.omen(s, 'acque') ? 0 : x.steps - 1)])); }
+        for (;;) { const p = G.quizzing(s) ? Math.cbrt(skill) : skill; tap(s, Math.random() < p); if (!G.nextQuestion(s)) break; } assert.ok(G.next(s)); }
+      assert.equal(s.log.length, turns); if (s.teams[0].finished) fin++; G.memories(s); }
+    console.log(`da soli, ${mode}: con ${skill * 100}% di prove superate si arriva alla meta ${Math.round(fin / N * 100)}% delle volte`); assert.ok(fin); }
+});

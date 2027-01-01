@@ -498,3 +498,7 @@ body:not(.first):has(#sheet .page,#sheet .tableau) #map *{animation-play-state:p
 .big .lev~.teams{display:none}
 .big .teams:has(.team:nth-child(5)) .team{grid-template-columns:auto 1fr auto auto}.big .teams:has(.team:nth-child(5)) .s{grid-column:auto}.big .teams:has(.team:nth-child(5)) .s .seal{display:none}
 .big .team .s .seal{flex:0 1 1.35rem;min-width:0;width:auto;height:auto;aspect-ratio:1}.big .team .s{gap:.12rem}
+
+/* Gioco solitario */
+#sheet{overflow-x:hidden}
+.opt.cut{opacity:.3;text-decoration:line-through;cursor:default}.seg button svg{width:1.6em;height:1.6em;fill:currentColor;display:block}
