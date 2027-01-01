@@ -69,7 +69,7 @@ I caratteri sono **grandi** se lo schermo è in orizzontale: ogni schermata usa 
 
 ## Gioco solitario
 
-Da **Gioco solitario**, nella schermata iniziale, si viaggia da soli: il gioco corregge le risposte, quindi non servono animatore, fogli né cartelli.
+In **Nuova partita**, alla domanda «Chi gioca?», si sceglie **Da soli**: il gioco corregge le risposte, quindi non servono animatore, fogli né cartelli.
 
 - In «Chi sono?» e «Indovina il verso» le quattro risposte compaiono solo quando si pensa di sapere; da lì niente altri indizi né cambi. La «Risposta diretta» è una serie di tre domande.
 - I primi due sigilli si conquistano a qualsiasi livello, i due successivi almeno a Intermedio, gli ultimi a Esperto.
