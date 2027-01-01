@@ -11,7 +11,7 @@ const store = {
   del(k) { try { localStorage.removeItem('vgyoung.' + k); } catch { /* idem */ } }
 };
 const EMBLEMS = [['Stella di Davide', 'magen', '#255f94', 'Star of David'], ['Menorà', 'menora', '#a8620c', 'Menorah'], ['Melograno', 'melograno', '#b3382c', 'Pomegranate'], ['Shofar', 'shofar', '#2d6b3f', 'Shofar'], ['Arpa di Davide', 'arpa', '#7a4391', 'David\'s Harp'], ['Tavole della legge', 'tavole', '#3d5058', 'Stone Tablets']];
-const prefs = Object.assign({ sound: true, music: .5, vol: .5, motion: true, timer: 45, mode: 'media', surprises: 1, missions: true, count: 4, names: [] }, store.get('prefs', {}));
+const prefs = Object.assign({ sound: true, music: .5, vol: .5, motion: true, timer: 45, big: true, mode: 'media', surprises: 1, missions: true, count: 4, names: [] }, store.get('prefs', {}));
 // ---------- Lingua ----------
 // Chi ha già giocato resta in italiano; a chi arriva per la prima volta con un browser in inglese il gioco si apre in inglese
 if (!['it', 'en'].includes(prefs.lang)) prefs.lang = !store.get('prefs', null) && /^en\b/i.test(navigator.language || '') ? 'en' : 'it';
@@ -459,7 +459,7 @@ function guide() {
   const n = ui.page || 0, [title, pic, text] = GUIDE[n](), last = n === GUIDE.length - 1, playing = screen === 'play' && !ui.then;
   $('#guide').innerHTML = `<div class="g-top"><small>${tr('Come si gioca', 'How to play')}, ${n + 1} ${tr('di', 'of')} ${GUIDE.length}</small><button class="btn link" data-act="guide-end">${ui.then ? tr('Salta la spiegazione', 'Skip the explanation') : tr('Chiudi', 'Close')}</button></div><h2 id="guide-title">${title}</h2><div class="g-body">${pic}<p>${text}</p></div>
     <div class="row"><button class="btn alt" data-act="guide-go" data-v="-1" ${n ? '' : 'disabled'}>${tr(`Indietro`, `Back`)}</button>${last ? `${playing ? '' : `<button class="btn alt" data-act="guide-try">${tr('Proviamo un turno insieme', 'Let\'s try a turn together')}</button>`}<button class="btn" data-act="guide-end">${ui.then ? tr('Al sorteggio!', 'Draw lots!') : tr('Ho capito', 'Got it')}</button>` : `<button class="btn" data-act="guide-go" data-v="1">${tr('Avanti', 'Next')}</button>`}<span class="dots">${GUIDE.map((_, i) => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</span></div>`;
-  const b = $$('#guide .row .btn').at(-1); if (b) b.focus({ preventScroll: true }); $('#guide').scrollTop = 0;
+  const b = $$('#guide .row .btn').at(-1); if (b) b.focus({ preventScroll: true }); $('#guide').scrollTop = 0; fit();
 }
 
 // ---------- Sorteggio ----------
@@ -547,11 +547,25 @@ function render() {
     `<button class="tool" data-act="mute" ${label(heard() ? tr('Spegni tutto l\'audio', 'Turn off all audio') : tr('Riaccendi tutto l\'audio', 'Turn audio back on'))}>${icon(heard() ? 'sound' : 'mute')}</button>` +
     (document.documentElement.requestFullscreen ? `<button class="tool" data-act="full" ${label(tr('Schermo intero', 'Full screen'))}>${icon('full')}</button>` : '') +
     `<button class="tool" data-act="settings" ${label(tr('Impostazioni', 'Settings'))}>${icon('gear')}</button>`;
-  drawMap();
+  fit(); drawMap();
   camera(); music(); ambience();
   ui.still = ['trial', 'event', 'lots', 'missions'].includes(ph); delete ui.tile; ui.fresh = ui.deal = ui.hit = ui.shown = false; ui.planted = null;
   const p = $('[data-primary]'); if (p) p.focus({ preventScroll: true });
 }
+
+// Caratteri grandi: ogni schermata usa la misura più grande che ci sta senza scorrere, così si legge bene anche su un telo lontano.
+// Telefoni e schermi in verticale hanno già una disposizione loro, che scorre, e restano come sono.
+const BIGGEST = 1.9;
+function fit() {
+  const root = document.documentElement, size = z => root.style.setProperty('--z', z), box = $('dialog[open]');
+  size(1); const big = prefs.big && matchMedia('(orientation: landscape) and (min-height: 501px)').matches; root.classList.toggle('big', big); if (!big) return;
+  if (!box && $('#sheet').className === 'full') return size(1.35); // scene a tutto schermo: la scritta è breve e il disegno si muove
+  const boxes = box ? [box] : [$('#side'), $('#sheet')], fits = z => { size(z); return boxes.every(e => e.scrollHeight - e.clientHeight < 2 && e.scrollWidth - e.clientWidth < 2); };
+  let lo = 1, hi = BIGGEST; root.classList.add('fitting'); // si misura la posizione finale, anche se gli elementi stanno ancora entrando in scena
+  if (fits(hi)) lo = hi; else while (hi - lo > .03) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  size(Math.floor(lo * 100) / 100); root.classList.remove('fitting');
+}
+addEventListener('resize', fit); $$('dialog').forEach(d => d.addEventListener('close', fit)); document.fonts.addEventListener('loadingdone', fit);
 
 const confetti = () => { if (!calm()) SC.fx.confetti(EMBLEMS.map(e => e[2]).concat('#e3b04b', '#f8ebca')); };
 const sparkle = (el, n) => { if (calm() || !el) return; const b = el.getBoundingClientRect(); SC.fx.burst(b.left + b.width / 2, b.top + b.height / 2, n); };
@@ -560,6 +574,7 @@ function settings() {
     <fieldset><legend>${tr('Lingua · Language', 'Language · Lingua')}</legend>${seg('lang', [['it', 'Italiano'], ['en', 'English']])}</fieldset>
     ${audioHTML()}
     ${prefs.music ? `<fieldset><legend>${tr(`Volume della musica`, `Music volume`)}</legend>${seg('music', [[.5, tr('Bassa', 'Low')], [1, tr('Normale', 'Normal')]])}</fieldset>` : ''}
+    <fieldset><legend>${tr(`Caratteri`, `Text size`)}</legend>${seg('big', [[true, tr('Grandi', 'Large')], [false, tr('Normali', 'Normal')]])}<small>${tr(`Grandi: per chi proietta, con lo schermo in orizzontale.`, `Large: for projecting, with the screen in landscape.`)}</small></fieldset>
     <fieldset><legend>${tr(`Animazioni`, `Animations`)}</legend>${seg('motion', [[true, tr('Attive', 'On')], [false, tr('Ridotte', 'Reduced')]])}</fieldset>
     <fieldset><legend>${tr(`Tempo per ragionare`, `Time to think`)}</legend>${seg('timer', TIMERS())}<small>${tr(`Vale dalla prossima prova.`, `Applies from the next challenge.`)}</small></fieldset>
     <fieldset><legend>${tr('Prove già uscite', 'Challenges already seen')}: ${store.get('seen', []).length} ${tr('su', 'of')} ${Object.keys(G.byId).length - 1}</legend><button class="btn alt" data-act="reset-seen">${tr(`Rimetti in gioco tutte le prove`, `Put all challenges back in play`)}</button><small>${tr(`Le prove nuove escono sempre per prime. Tutto resta salvato solo in questo browser.`, `New challenges always come up first. Everything is saved only in this browser.`)}</small></fieldset>
@@ -688,11 +703,11 @@ const acts = {
   mute() { setAudio(...(heard() ? [0, 0] : prefs.last || [1, 1])); render(); },
   audio(el) { inBox(el, () => { setAudio(...AUDIO()[el.dataset.v].slice(1)); render(); sfx.go(); }); },
   full() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); },
-  settings() { settings(); $('#settings').showModal(); },
+  settings() { settings(); $('#settings').showModal(); fit(); },
   install() {
     if (installer) { const ask = installer; installer = null; ask.prompt(); ask.userChoice.finally(homeAgain); return; }
     $('#settings').innerHTML = `<h2 id="set-title">${tr(`Installa l'app`, `Install the app`)}</h2><ol class="steps"><li>${tr(`Aprite questa pagina con <b>Safari</b>.`, `Open this page in <b>Safari</b>.`)}</li><li>${tr(`Toccate <b>Condividi</b>, il quadrato con la freccia verso l'alto.`, `Tap <b>Share</b>, the square with the arrow pointing up.`)}</li><li>${tr(`Scegliete <b>Aggiungi alla schermata Home</b> e poi <b>Aggiungi</b>.`, `Choose <b>Add to Home Screen</b>, then <b>Add</b>.`)}</li></ol><p>${tr(`Il gioco avrà la sua icona e, dopo la prima apertura, funzionerà anche senza internet.`, `The game will have its own icon and, after the first launch, will also work without internet.`)}</p><div class="row"><button class="btn" data-act="close">${tr(`Ho capito`, `Got it`)}</button></div>`;
-    $('#settings').showModal();
+    $('#settings').showModal(); fit();
   },
   close() { delete ui.recall; $('#settings').close(); },
   'reset-seen'() { store.del('seen'); if (game && !demo()) { game.seen = game.used.slice(); save(); } settings(); },
@@ -703,7 +718,7 @@ const acts = {
 function inBox(el, change) {
   const box = el.closest('dialog') ? '#settings' : '#sheet'; if (box === '#sheet') readNames();
   change();
-  if (box === '#settings') { settings(); document.documentElement.classList.toggle('calm', calm()); } else { render(); $('.page').classList.remove('enter'); }
+  if (box === '#settings') { settings(); fit(); document.documentElement.classList.toggle('calm', calm()); } else { render(); $('.page').classList.remove('enter'); }
   const again = $(`${box} [data-act="${el.dataset.act}"]${el.dataset.k ? `[data-k="${el.dataset.k}"]` : ''}[data-v='${el.dataset.v}']`); if (again) again.focus();
 }
 function eventClock() { const t = eventTime(game.event.type); if (t) startClock(t); else { stopClock(); delete ui.time; } }

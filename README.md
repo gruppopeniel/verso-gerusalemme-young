@@ -65,6 +65,8 @@ Chi supera la prova finale va alle porte di Gerusalemme: i suoi sigilli scattano
 ## Aiuti
 Una volta a partita: **Apri la Bibbia** (60 secondi di ricerca) e **Barnaba** (solo con almeno tre squadre: ci si allea con un'altra squadra e si dà una sola risposta, decisa insieme: se è giusta, punti pieni a entrambe e il sigillo a chi ne ha diritto; l'alleata non alza il cartello in quella prova).
 
+I caratteri sono **grandi** se lo schermo è in orizzontale: ogni schermata usa la misura più grande che ci sta senza scorrere, per leggere bene anche su un telo. Si torna alla misura normale in **Impostazioni → Caratteri**.
+
 Impostazioni, nomi, partita in corso e prove già uscite restano salvati solo nel browser usato.
 
 ## Lingue
