@@ -69,10 +69,12 @@ I caratteri sono **grandi** se lo schermo è in orizzontale: ogni schermata usa 
 
 ## Gioco solitario
 
-In **Nuova partita**, alla domanda «Chi gioca?», si sceglie **Da soli**: il gioco corregge le risposte, quindi non servono animatore, fogli né cartelli.
+In **Nuova partita**, alla domanda «Chi gioca?», si sceglie **Solitario**: il gioco corregge le risposte, quindi non servono animatore, fogli né cartelli.
 
 - In «Chi sono?» e «Indovina il verso» le quattro risposte compaiono solo quando si pensa di sapere; da lì niente altri indizi né cambi. La «Risposta diretta» è una serie di tre domande.
 - I primi due sigilli si conquistano a qualsiasi livello, i due successivi almeno a Intermedio, gli ultimi a Esperto.
+- Il viaggio è più lungo che a squadre. Prima della prova finale servono i sigilli e un certo numero di prove superate: Breve 3 sigilli e 6 prove in 12 giri, Media 4 e 8 in 16, Completa 6 e 12 in 24.
+- Gli imprevisti sono pochi: in media uno ogni 4-5 turni (ogni 8 con «più rari»), con almeno due turni tranquilli in mezzo.
 - Barnaba toglie due risposte sbagliate, una volta a partita. Le sorprese, che sono sfide tra squadre, non ci sono; imprevisti e missione sì.
 - La prova finale è una serie di tre domande, tutte da indovinare. Il record di punti, uno per durata, resta nel browser.
 
@@ -86,6 +88,9 @@ Su GitHub: **Settings → Pages → Deploy from a branch → `main` / `(root)` �
 
 ## Modificare le prove
 Sono tutte in `js/questions.js` (396 domande dirette, 108 «Chi sono?», 108 sequenze, 108 intrusi, 108 versetti da trovare), una per riga; i commenti spiegano il formato. La traduzione inglese è in `js/questions.en.js`: in ogni blocco la riga N traduce la riga N dello stesso blocco italiano, quindi chi aggiunge, toglie o sposta una prova deve farlo in entrambi i file. I testi delle regole sono in `js/game.js`, quelli delle schermate in `js/app.js` come `tr('italiano', 'inglese')`. Dopo una modifica: `node --test tests/*.test.js`.
+
+## Mappe dei viaggi
+Dopo la risposta, le prove «Metti in ordine» che raccontano un viaggio mostrano una mappa con le tappe numerate, sia a squadre sia in solitario. Sono in `js/journeys.js`, legate all'id della prova: se si spostano le domande in `js/questions.js`, un test avverte. Le coste vengono da Natural Earth (pubblico dominio); percorsi e fiumi sono indicativi.
 
 ## Testo biblico
 Le prove sono originali e rimandano ai passi senza riportare versetti alla lettera. Le grafie dei nomi seguono la Nuova Riveduta 2006 (Absalom, Capernaum, Iairo, Beer-Sceba…), con due semplificazioni per i ragazzi: sempre «Abramo» e «Golia». In inglese nomi e numeri dei versetti seguono le Bibbie più diffuse (NIV, ESV).

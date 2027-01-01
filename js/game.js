@@ -15,6 +15,8 @@
   const SWAPS = 5;
   // Sigilli necessari e numero massimo di giri
   const MODES = { breve: { goal: 3, rounds: 6 }, media: { goal: 4, rounds: 8 }, completa: { goal: 6, rounds: 12 } };
+  // In solitario il viaggio è più lungo: il doppio dei giri e, oltre ai sigilli, un numero di prove da superare (need) prima della finale
+  const SOLO = { breve: { goal: 3, need: 6, rounds: 12 }, media: { goal: 4, need: 8, rounds: 16 }, completa: { goal: 6, need: 12, rounds: 24 } };
   // Ogni area della Bibbia ha due città
   const CITIES = { Ebron: 0, Gerico: 0, Carmelo: 1, Ioppe: 1, Nazaret: 2, Capernaum: 2, Damasco: 3, Cesarea: 3, Samaria: 4, 'Beer-Sceba': 4, Tiro: 5, Nebo: 5 };
   const ROADS = [['Beer-Sceba', 'Ebron'], ['Ebron', HUB], [HUB, 'Gerico'], [HUB, 'Ioppe'], ['Ioppe', 'Cesarea'], [HUB, 'Samaria'], ['Samaria', 'Nazaret'], ['Cesarea', 'Carmelo'], ['Carmelo', 'Tiro'], ['Nazaret', 'Capernaum'], ['Gerico', 'Capernaum'], ['Capernaum', 'Damasco'], ['Nazaret', 'Carmelo'], ['Tiro', 'Capernaum'], ['Gerico', 'Nebo'], ['Nebo', 'Damasco'], ['Beer-Sceba', 'Ioppe']];
@@ -23,6 +25,8 @@
   const EVENTS = { tutti: 'Rispondono tutti', corsa: 'Corsa alla Bibbia', mimo: 'Senza parole', catena: 'La catena', coro: 'Tutta la sala' }, PRIZE = 200, CHANCE = { 1: [.7, 2.5], 2: [.35, 5] };
   // Imprevisti: possono arrivare all'inizio di un giro e valgono per tutto il giro, quindi in modo uguale per tutte le squadre
   const OMENS = { tempesta: 'Tempesta sul mare', briganti: 'Briganti sulla strada', acque: 'Le acque si aprono', stella: 'La stella', mura: 'Cadono le mura', manna: 'La manna' };
+  // In solitario: turni di attesa e poi probabilità a ogni turno, cioè in media un imprevisto ogni 4-5 turni, oppure ogni 8
+  const SOLO_OMEN = { 1: [3, .4], 2: [5, .25] };
   const OMEN_CHANCE = { 1: .55, 2: .3 }, SEA = ['Tiro', 'Carmelo', 'Cesarea', 'Ioppe'], AMBUSH = [HUB, 'Gerico'], STAR = 200, MANNA = 200;
   // Missioni segrete: si controllano da sole a fine partita, leggendo il registro delle prove (L: prove della squadra, finale esclusa)
   const MISSION = 500, wins = L => L.filter(x => x.ok), been = (L, ...c) => c.every(k => L.some(x => x.city === k));
@@ -99,7 +103,7 @@
 
   function create({ teams, mode = 'media', surprises = 0, missions = false, lots = false, seen = [], rng = Math.random }) {
     if (teams.length < 1 || teams.length > 6) throw new Error('Servono da 1 a 6 squadre');
-    const s = { version: 4, phase: lots ? 'lots' : 'map', drawn: false, ...MODES[mode], round: 1, turn: 0, seen: seen.slice(), used: [], cities: {}, surprises, quiet: 0, deck: [], event: null, told: [], omen: null, omens: [], log: [], awards: null,
+    const s = { version: 4, phase: lots ? 'lots' : 'map', drawn: false, ...(teams.length === 1 ? SOLO : MODES)[mode], round: 1, turn: 0, seen: seen.slice(), used: [], cities: {}, surprises, quiet: 0, calm: 0, deck: [], event: null, told: [], omen: null, omens: [], log: [], awards: null,
       teams: teams.map(t => ({ name: t.name, emblem: t.emblem, score: 0, seals: [], city: HUB, bible: true, barnaba: true, swaps: SWAPS, finished: false })) };
     if (missions) shuffle(MISSIONS.map((_, i) => i), rng).slice(0, teams.length).forEach((m, i) => { s.teams[i].mission = m; });
     Object.keys(CITIES).forEach(c => { s.cities[c] = { type: null, won: 0 }; });
@@ -128,7 +132,8 @@
   // Gioco solitario: una sola «squadra», il gioco corregge da solo. Senza avversari è il viaggio a farsi più duro:
   // due sigilli a qualsiasi livello, due almeno a Intermedio, gli ultimi a Esperto
   const solo = s => s.teams.length === 1;
-  const ready = s => team(s).seals.length >= s.goal;
+  const passed = s => s.log.filter(x => x.ok && !x.final).length;
+  const ready = s => team(s).seals.length >= s.goal && (!solo(s) || passed(s) >= (s.need || 0)); // le partite salvate prima di questa regola non hanno need
   const omen = (s, type) => !!s.omen && !s.omen.fresh && s.omen.type === type;
   const shut = (s, city) => omen(s, 'tempesta') && SEA.includes(city);
   const ways = (s, from) => routes(from, omen(s, 'briganti') ? AMBUSH : null);
@@ -155,12 +160,12 @@
     s.seen = s.seen.filter(id => id !== q.id).concat(q.id); s.used.push(q.id);
     let order; do order = shuffle([0, 1, 2, 3], rng); while (q.type === 'ordine' && order.every((v, i) => v === i));
     Object.assign(s, { phase: 'trial', step: 'think', item: { id: q.id, order }, clues: 1, pick: null, seq: [], others: s.teams.map(() => null), ok: null, why: false, quiz: null, shown: false, cut: [] });
-    if (solo(s) && q.type === 'diretta') s.quiz = 0; // da soli le risposte dirette sono sempre la serie di tre domande
+    if (solo(s) && q.type === 'diretta') s.quiz = 0; // in solitario le risposte dirette sono sempre la serie di tre domande
   }
-  // Da soli, in «Chi sono?» e «Indovina il verso» prima si pensa e poi si guardano le quattro risposte: da lì niente altri indizi né cambi
+  // In solitario, in «Chi sono?» e «Indovina il verso» prima si pensa e poi si guardano le quattro risposte: da lì niente altri indizi né cambi
   const canShow = s => solo(s) && s.phase === 'trial' && s.step === 'think' && !s.shown && ['chi', 'verso'].includes(byId[s.item.id].type);
   function showOptions(s) { if (!canShow(s)) return false; s.shown = true; return true; }
-  // Da soli Barnaba toglie due risposte sbagliate
+  // In solitario Barnaba toglie due risposte sbagliate
   const canHint = s => solo(s) && s.phase === 'trial' && s.step === 'think' && !s.final && !!team(s).barnaba && byId[s.item.id].type !== 'ordine' && !canShow(s);
   function useHint(s, rng = Math.random) {
     if (!canHint(s)) return false;
@@ -267,7 +272,7 @@
       if (s.teams.some(t => t.finished) || s.round === s.rounds) finish(s);
       else s.round++;
     }
-    if (s.phase === 'map') { if (surprise(s, rng)) prepareEvent(s, rng); else if (newRound && s.surprises && rng() < OMEN_CHANCE[s.surprises]) prepareOmen(s, rng); }
+    if (s.phase === 'map') { if (surprise(s, rng)) prepareEvent(s, rng); else if (newRound && twist(s, rng)) prepareOmen(s, rng); }
     return true;
   }
   // Fine del viaggio: le missioni riuscite valgono punti prima della classifica
@@ -278,6 +283,14 @@
   }
 
   // ---------- Imprevisti ----------
+  // A squadre si sorteggia a ogni giro. In solitario un giro è un turno solo: dopo ogni imprevisto passano sempre alcuni turni tranquilli
+  function twist(s, rng) {
+    if (!s.surprises) return false;
+    if (!solo(s)) return rng() < OMEN_CHANCE[s.surprises];
+    const [rest, chance] = SOLO_OMEN[s.surprises]; s.calm = (s.calm || 0) + 1;
+    if (s.calm < rest || rng() >= chance) return false;
+    s.calm = 0; return true;
+  }
   // Nessuno si ripete finché non sono usciti tutti; resta «fresh» finché l'animatore non lo legge
   function prepareOmen(s, rng = Math.random, type) {
     if (s.omens.length === Object.keys(OMENS).length) s.omens = [];
@@ -363,5 +376,5 @@
   const ranking = s => s.teams.map((t, i) => i).sort((a, b) => cmp(s.teams[a], s.teams[b]));
   const winners = s => { const r = ranking(s); return r.filter(i => cmp(s.teams[i], s.teams[r[0]]) === 0); };
 
-  return { solo, canShow, showOptions, canHint, useHint, canSwap, quizzing, canQuiz, useQuiz, more, nextQuestion, quizValue, setLanguage, cityName, HUB, LETTERS, LEVELS, LEVEL_IDS, TYPES, MODES, CITIES, ROADS, OTHERS, FINAL, WHY, SWAPS, SEARCH, byId, routes, create, castLots, begin, team, ready, destinations, travel, goFinal, canLevel, givesSeal, chooseLevel, startFinal, redraw, swapsLeft, worth, halve, why, trial, canBible, useBible, canBarnaba, useBarnaba, nextClue, choose, complete, rivals, answer, reveal, back, value, outcome, next, ranking, winners, EVENTS, PRIZE, prepareEvent, openEvent, content, coroGoal, alive, pass, knockOut, reopenEvent, eventWinners, closeEvent, OMENS, SEA, AMBUSH, STAR, MANNA, MISSION, MISSIONS, omen, shut, ways, starred, prepareOmen, acceptOmen, needy, embark, memories };
+  return { solo, passed, canShow, showOptions, canHint, useHint, canSwap, quizzing, canQuiz, useQuiz, more, nextQuestion, quizValue, setLanguage, cityName, HUB, LETTERS, LEVELS, LEVEL_IDS, TYPES, MODES, SOLO, CITIES, ROADS, OTHERS, FINAL, WHY, SWAPS, SEARCH, byId, routes, create, castLots, begin, team, ready, destinations, travel, goFinal, canLevel, givesSeal, chooseLevel, startFinal, redraw, swapsLeft, worth, halve, why, trial, canBible, useBible, canBarnaba, useBarnaba, nextClue, choose, complete, rivals, answer, reveal, back, value, outcome, next, ranking, winners, EVENTS, PRIZE, prepareEvent, openEvent, content, coroGoal, alive, pass, knockOut, reopenEvent, eventWinners, closeEvent, OMENS, SEA, AMBUSH, STAR, MANNA, MISSION, MISSIONS, omen, shut, ways, starred, prepareOmen, acceptOmen, needy, embark, memories };
 });

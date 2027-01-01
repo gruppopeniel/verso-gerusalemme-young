@@ -223,7 +223,7 @@ test('mostra le opzioni: tre domande, punti ridotti fino al primo errore, tutto 
 
 const play = (type, level = 'semplice') => { const s = G.create({ teams: teams(1) }); only(s, type); G.travel(s, 'Gerico'); G.chooseLevel(s, level); return s; };
 const tap = (s, good) => { if (G.canShow(s)) G.showOptions(s); const q = G.trial(s); if (q.type === 'ordine') (good ? q.sequence : q.sequence.slice().reverse()).forEach(l => G.choose(s, l)); else G.choose(s, good ? q.right : G.LETTERS.find(l => l !== q.right && !s.cut.includes(l))); assert.ok(G.complete(s)); G.reveal(s); };
-test('da soli: il gioco corregge ogni prova; in chi sono e verso prima si pensa, poi si scelgono le risposte', () => {
+test('solitario: il gioco corregge ogni prova; in chi sono e verso prima si pensa, poi si scelgono le risposte', () => {
   for (const type of ['chi', 'verso', 'intruso', 'ordine']) for (const good of [true, false]) { const s = play(type); tap(s, good); assert.equal(s.ok, good, type); assert.equal(G.outcome(s).seals.length, good ? 1 : 0); assert.ok(G.next(s)); assert.equal(s.round, 2); }
   let s = play('chi'); G.nextClue(s); assert.equal(G.value(s), 400); assert.equal(G.complete(s), false); assert.equal(G.canHint(s), false); assert.ok(G.canSwap(s));
   assert.ok(G.showOptions(s)); assert.equal(G.showOptions(s), false); G.nextClue(s); assert.equal(s.clues, 2); assert.equal(G.redraw(s), false);
@@ -232,18 +232,35 @@ test('da soli: il gioco corregge ogni prova; in chi sono e verso prima si pensa,
   for (let i = 0; i < 3; i++) { tap(s, true); if (i < 2) assert.ok(G.nextQuestion(s)); } assert.equal(G.redraw(s), false); assert.deepEqual(G.outcome(s), { gains: [200], seals: [0] });
   s = start('chi', 2); assert.equal(G.canShow(s), false); assert.equal(G.canHint(s), false); assert.ok(G.complete(s)); G.reveal(s); assert.equal(s.ok, null, 'a squadre decide sempre l\'animatore');
 });
-test('da soli: i sigilli si fanno più difficili e la prova finale chiede tre risposte', () => {
+test('solitario: i sigilli si fanno più difficili e la prova finale chiede tre risposte', () => {
   const s = G.create({ teams: teams(1) }); [0, 0, 1, 1, 2, 2].forEach((lv, n) => { s.teams[0].seals = [0, 1, 2, 3, 4, 5].slice(0, n); assert.ok(G.destinations(s).every(d => d.sealLevel === lv)); });
-  for (const miss of [0, 1, 2, 3]) { const f = G.create({ teams: teams(1), mode: 'breve' }); f.teams[0].seals = [0, 1, 2]; G.goFinal(f); G.startFinal(f, 1); assert.equal(G.canHint(f), false);
+  for (const miss of [0, 1, 2, 3]) { const f = G.create({ teams: teams(1), mode: 'breve' }); f.teams[0].seals = [0, 1, 2]; assert.equal(G.ready(f), false, 'servono anche le prove'); f.log = Array.from({ length: 6 }, () => ({ ok: true, final: false })); assert.ok(G.goFinal(f)); G.startFinal(f, 1); assert.equal(G.canHint(f), false);
     for (let i = 0; i < 3; i++) { tap(f, i !== miss); if (i === miss) break; if (i < 2) assert.ok(G.nextQuestion(f)); }
     assert.ok(G.next(f)); assert.equal(f.teams[0].score, miss === 3 ? G.FINAL : 0); assert.equal(f.phase, miss === 3 ? 'end' : 'map'); }
 });
-test('da soli: la partita finisce sempre, senza sorprese, e si può vincere', () => {
+test('solitario: la partita finisce sempre, senza sorprese, e si può vincere', () => {
   for (const mode of Object.keys(G.MODES)) for (const skill of [.6, .8]) { let fin = 0; const N = 150;
     for (let k = 0; k < N; k++) { let s = G.create({ teams: teams(1), mode, surprises: 1, missions: true }), turns = 0;
-      while (s.phase !== 'end') { assert.equal(s.event, null); assert.ok(++turns <= G.MODES[mode].rounds); if (s.omen && s.omen.fresh) G.acceptOmen(s); s = JSON.parse(JSON.stringify(s));
+      while (s.phase !== 'end') { assert.equal(s.event, null); assert.ok(++turns <= G.SOLO[mode].rounds); if (s.omen && s.omen.fresh) G.acceptOmen(s); s = JSON.parse(JSON.stringify(s));
         if (G.ready(s)) { G.goFinal(s); G.startFinal(s, turns % 6); } else { const d = G.destinations(s), x = d.find(y => !y.has) || d[0]; G.travel(s, x.city); assert.ok(G.chooseLevel(s, G.LEVEL_IDS[Math.max(x.sealLevel, G.omen(s, 'acque') ? 0 : x.steps - 1)])); }
         for (;;) { const p = G.quizzing(s) ? Math.cbrt(skill) : skill; tap(s, Math.random() < p); if (!G.nextQuestion(s)) break; } assert.ok(G.next(s)); }
       assert.equal(s.log.length, turns); if (s.teams[0].finished) fin++; G.memories(s); }
-    console.log(`da soli, ${mode}: con ${skill * 100}% di prove superate si arriva alla meta ${Math.round(fin / N * 100)}% delle volte`); assert.ok(fin); }
+    console.log(`solitario, ${mode}: con ${skill * 100}% di prove superate si arriva alla meta ${Math.round(fin / N * 100)}% delle volte`); assert.ok(fin); }
+});
+test('solitario: più lungo che a squadre e con pochi imprevisti, mai ravvicinati', () => {
+  for (const m of Object.keys(G.MODES)) { const a = G.create({ teams: teams(1), mode: m }), b = G.create({ teams: teams(2), mode: m }); assert.equal(a.rounds, b.rounds * 2); assert.equal(a.need, a.goal * 2); assert.equal(b.need, undefined); assert.equal(a.goal, b.goal); }
+  const old = G.create({ teams: teams(1), mode: 'breve' }); delete old.need; delete old.calm; old.teams[0].seals = [0, 1, 2]; assert.ok(G.ready(old), 'una partita salvata prima si può finire');
+  for (const [surprises, min, max] of [[1, 4, 5], [2, 7, 9], [0, 0, 0]]) { let turns = 0, omens = 0;
+    for (let k = 0; k < 400; k++) { const s = G.create({ teams: teams(1), mode: 'completa', surprises }); let last = -9;
+      while (s.phase !== 'end') { if (s.omen && s.omen.fresh) { assert.ok(s.round - last > 2); last = s.round; omens++; G.acceptOmen(s); }
+        const d = G.destinations(s)[0]; G.travel(s, d.city); G.chooseLevel(s, 'intermedio'); tap(s, false); G.next(s); turns++; } }
+    if (surprises) assert.ok(turns / omens > min && turns / omens < max + 1, `uno ogni ${turns / omens}`); else assert.equal(omens, 0); }
+});
+test('mappe dei viaggi: ogni mappa corrisponde alla sua domanda, con quattro tappe dentro il disegno', () => {
+  const J = require('../js/journeys.js'), all = Object.values(BANK.items.ordine).flatMap(a => Object.values(a).flat());
+  for (const [id, m] of Object.entries(J.MAPS)) { const q = all.find(x => x.id === id); assert.equal(q && q.options[0], m.first, id); assert.equal(m.stops.length, 4);
+    m.stops.forEach(([x, y]) => assert.ok(x > 0 && x < 600 && y > 0 && y < m.h, id));
+    for (const l of ['it', 'en']) { const svg = J.draw(id, l); assert.ok(!/undefined|NaN/.test(svg), id); assert.equal(svg.match(/class="j-num"/g).length, 4); } }
+  all.filter(q => /viaggio|tapp[ea]|luoghi d/i.test(q.question) && !/Dove cade il seme/.test(q.question)).forEach(q => assert.ok(J.MAPS[q.id], `manca la mappa: ${q.question}`));
+  assert.equal(J.draw('ordine-5-esperto-3', 'it'), '');
 });

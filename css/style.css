@@ -502,3 +502,15 @@ body:not(.first):has(#sheet .page,#sheet .tableau) #map *{animation-play-state:p
 /* Gioco solitario */
 #sheet{overflow-x:hidden}
 .opt.cut{opacity:.3;text-decoration:line-through;cursor:default}.seg button svg{width:1.6em;height:1.6em;fill:currentColor;display:block}
+/* Mappa del viaggio, dopo la risposta di «Metti in ordine» */
+.journey{margin:.8rem 0 0}.journey svg{display:block;--h:76vh;width:min(100%,var(--h)*var(--r));margin:0 auto;border:.12rem solid var(--ink);border-radius:.3rem;background:#a9c8bd}
+.journey text{font:27px Alegreya,Georgia,serif;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:#f6e6bd;stroke-width:6px;stroke-linejoin:round}
+.journey .j-num{font-size:23px;fill:#fff4d6;stroke:none}.journey .j-from{font-size:22px;font-weight:400;font-style:italic}
+.j-stop circle{fill:var(--red);stroke:var(--ink);stroke-width:2}.j-start{fill:var(--pale);stroke:var(--ink);stroke-width:3}
+.j-under{fill:none;stroke:#f8ebca;stroke-width:9;stroke-linecap:round;opacity:.75}.j-way{fill:none;stroke:var(--red);stroke-width:4.5;stroke-dasharray:12 8}
+.journey figcaption{margin-top:.3rem;font-size:1rem;font-style:italic;color:var(--soft)}
+@media(orientation:landscape){
+  .page.mapped{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.4rem;align-content:start}
+  .mapped>*{grid-column:1}.mapped>.top,.mapped>h2,.mapped>.coach{grid-column:1/-1}
+  .mapped>.journey{grid-column:2;grid-row:3/span 8;margin-top:.9rem}.mapped .journey svg{--h:62vh}.mapped .opts{grid-template-columns:minmax(0,1fr)}
+}
